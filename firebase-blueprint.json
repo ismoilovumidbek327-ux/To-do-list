@@ -1,0 +1,58 @@
+{
+  "entities": {
+    "FocusUserState": {
+      "title": "FocusUserState",
+      "description": "Compact synchronized FOCUS OS user profile, preferences, streaks, XP, SAT estimates, and widget configuration.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "stateJson": { "type": "string", "maxLength": 800000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "stateJson", "updatedAt"]
+    },
+    "FocusTask": {
+      "title": "FocusTask",
+      "description": "Smart task with priorities, scheduling, subtasks, and validated external resource links.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done", "postponed"] },
+        "payloadJson": { "type": "string", "maxLength": 50000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "priority", "status", "payloadJson", "updatedAt"]
+    },
+    "FocusGoal": {
+      "title": "FocusGoal",
+      "description": "Interconnected goal across yearly, monthly, weekly, daily, and life horizons.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "horizon": { "type": "string", "enum": ["yearly", "monthly", "weekly", "daily", "life"] },
+        "payloadJson": { "type": "string", "maxLength": 50000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "horizon", "payloadJson", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/focusUsers/{userId}": {
+      "schema": { "$ref": "#/entities/FocusUserState" },
+      "description": "Owner-scoped FOCUS OS workspace state document (profile, habits, moods, SAT, vocab, reviews, resources)."
+    },
+    "/focusUsers/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FocusTask" },
+      "description": "Owner-scoped FOCUS OS smart tasks."
+    },
+    "/focusUsers/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/FocusGoal" },
+      "description": "Owner-scoped FOCUS OS interconnected life goals."
+    }
+  }
+}

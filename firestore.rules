@@ -1,0 +1,125 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Strict owner-scoped FOCUS OS workspace document
+    match /focusUsers/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'stateJson', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'stateJson', 'updatedAt'])
+        && incoming().uid is string && incoming().uid == userId
+        && (!('email' in incoming()) || (incoming().email is string && incoming().email.size() <= 200))
+        && incoming().stateJson is string && incoming().stateJson.size() <= 800000
+        && incoming().updatedAt is timestamp
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().stateJson is string && incoming().stateJson.size() <= 800000
+        && incoming().updatedAt is timestamp
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stateJson', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+
+      // Owner-scoped tasks subcollection
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(taskId)
+          && isVerified() && isOwner(userId)
+          && incoming().keys().hasAll(['userId', 'title', 'category', 'priority', 'status', 'payloadJson', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'category', 'priority', 'status', 'payloadJson', 'updatedAt'])
+          && incoming().userId is string && incoming().userId == userId
+          && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 240
+          && incoming().category is string && incoming().category.size() <= 40
+          && incoming().priority in ['critical', 'high', 'medium', 'low']
+          && incoming().status in ['todo', 'in_progress', 'done', 'postponed']
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 50000
+          && incoming().updatedAt is timestamp && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(taskId)
+          && isVerified() && isOwner(userId)
+          && incoming().userId == existing().userId
+          && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 240
+          && incoming().category is string && incoming().category.size() <= 40
+          && incoming().priority in ['critical', 'high', 'medium', 'low']
+          && incoming().status in ['todo', 'in_progress', 'done', 'postponed']
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 50000
+          && incoming().updatedAt is timestamp && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'status', 'payloadJson', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isVerified() && isOwner(userId);
+      }
+
+      // Owner-scoped goals subcollection
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(goalId)
+          && isVerified() && isOwner(userId)
+          && incoming().keys().hasAll(['userId', 'title', 'horizon', 'payloadJson', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'horizon', 'payloadJson', 'updatedAt'])
+          && incoming().userId is string && incoming().userId == userId
+          && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 240
+          && incoming().horizon in ['yearly', 'monthly', 'weekly', 'daily', 'life']
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 50000
+          && incoming().updatedAt is timestamp && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(goalId)
+          && isVerified() && isOwner(userId)
+          && incoming().userId == existing().userId
+          && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 240
+          && incoming().horizon in ['yearly', 'monthly', 'weekly', 'daily', 'life']
+          && incoming().payloadJson is string && incoming().payloadJson.size() <= 50000
+          && incoming().updatedAt is timestamp && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'horizon', 'payloadJson', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(goalId) && isVerified() && isOwner(userId);
+      }
+    }
+
+    // Legacy paths explicitly locked down; FOCUS OS stores user data strictly under /focusUsers/{userId}
+    match /users/{userId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "LEGACY AI",
+  "description": "Learn from Greatness. Build Your Future. An AI-powered personal development platform with a live voice mentor, bilingual biography library, business academy, English speaking partner, and discipline tracker.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
